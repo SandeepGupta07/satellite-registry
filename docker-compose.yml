@@ -1,0 +1,82 @@
+services:
+  # ── PostgreSQL ────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-satellite_registry}
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-satellite_registry}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Backend API ───────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: packages/backend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '3001:3001'
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-satellite_registry}
+      DB_MAX_CONNECTIONS: 20
+      API_PORT: 3001
+      API_HOST: 0.0.0.0
+      CORS_ORIGINS: http://localhost:3000
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-dev-admin-token}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Worker (cron ingestion) ───────────────────────────────────────────────────
+  worker:
+    build:
+      context: .
+      dockerfile: packages/worker/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-satellite_registry}
+      WORKER_SYNC_SCHEDULE: ${WORKER_SYNC_SCHEDULE:-0 0 * * *}
+      SYNC_LOCK_TIMEOUT_MS: 90000000
+      CELESTRAK_API_URL: ${CELESTRAK_API_URL:-https://celestrak.org/SATCAT/elements.php?GROUP=active&FORMAT=csv}
+      CELESTRAK_TIMEOUT_MS: 30000
+      CELESTRAK_RETRY_ATTEMPTS: 3
+      CELESTRAK_RETRY_DELAY_MS: 5000
+      RUN_IMMEDIATELY: ${RUN_IMMEDIATELY:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Frontend ──────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: packages/frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '3000:80'
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

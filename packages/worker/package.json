@@ -1,0 +1,32 @@
+{
+  "name": "@satellite-registry/worker",
+  "version": "1.0.0",
+  "description": "Background worker for satellite data synchronization",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "node --env-file ../../.env --import tsx/esm --watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "@satellite-registry/shared": "workspace:*",
+    "axios": "^1.6.2",
+    "dotenv": "^17.4.2",
+    "node-cron": "^3.0.3",
+    "pg": "^8.11.3",
+    "pino": "^8.17.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.5",
+    "@types/node-cron": "^3.0.11",
+    "@types/pg": "^8.11.3",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3",
+    "vitest": "^1.0.4"
+  }
+}
